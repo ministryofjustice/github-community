@@ -9,8 +9,7 @@
 technical-standard compliance and each rule's status as JSON without authentication.
 Use `/repository-standards/api/<organisation>/<repository_name>/status` for
 other organisations; the unqualified URL defaults to `ministryofjustice`.
-Status is returned for public, private, and internal repositories; unknown
-repositories return HTTP 404.
+Missing and non-public repositories return HTTP 404.
 
 The `compliant` value is the string `"true"` or `"false"`. Rule values are
 `"true"` (pass), `"false"` (fail), or `"not_checked"` (not yet checked).

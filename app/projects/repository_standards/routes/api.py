@@ -21,7 +21,7 @@ def get_repository_status(repository_name: str, organisation: str):
     repository = get_technical_standard_service().get_repository_by_name(
         repository_name, organisation
     )
-    if repository is None:
+    if repository is None or (repository.visibility or "").lower() != "public":
         abort(404)
 
     rules = {}

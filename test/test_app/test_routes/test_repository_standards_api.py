@@ -95,22 +95,17 @@ class TestRepositoryStandardsStatusRoute(unittest.TestCase):
         self.assertIn("has_authoritative_owner", response.json["rules"])
         self.assertIn("has_pull_request_review_protection", response.json["rules"])
 
-    def test_status_is_returned_for_any_known_visibility(self):
-        repository = self.service.get_repository_by_name.return_value
-        for visibility in ("private", "internal", None):
-            with self.subTest(visibility=visibility):
-                repository.visibility = visibility
+    def test_missing_and_nonpublic_repositories_return_not_found(self):
+        for repository in (
+            None,
+            SimpleNamespace(visibility="private"),
+            SimpleNamespace(visibility="internal"),
+            SimpleNamespace(visibility=None),
+        ):
+            with self.subTest(repository=repository):
+                self.service.get_repository_by_name.return_value = repository
                 response = self.client.get("/repository-standards/api/example/status")
-                self.assertEqual(response.status_code, 200)
-                self.assertEqual(response.json["compliant"], "false")
-                self.assertEqual(
-                    response.json["rules"]["has_authoritative_owner"], "true"
-                )
-
-    def test_unknown_repository_returns_not_found(self):
-        self.service.get_repository_by_name.return_value = None
-        response = self.client.get("/repository-standards/api/example/status")
-        self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.status_code, 404)
 
 
 class TestRepositoryStandardsBadgeRoute(unittest.TestCase):
