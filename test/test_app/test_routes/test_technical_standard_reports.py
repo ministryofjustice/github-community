@@ -137,7 +137,15 @@ class TestTechnicalStandardReportRoutes(unittest.TestCase):
             name="HMPPS",
             type="BUSINESS_UNIT",
         )
-        self.team = SimpleNamespace(id=2, name="Platform Team", type="TEAM")
+        self.team = SimpleNamespace(
+            id=2,
+            name="Platform Team",
+            type="TEAM",
+            config=SimpleNamespace(
+                teams=["platform-team", "engineering-team"],
+                organisation="ministryofjustice",
+            ),
+        )
         self.owners = [self.business_unit, self.team]
         self.repositories = [
             make_report(
@@ -416,6 +424,22 @@ class TestTechnicalStandardReportRoutes(unittest.TestCase):
                 self.assertIn(
                     "/repository-standards/technical-standard/badges/", body
                 )
+
+    def test_team_report_shows_configured_github_teams_and_edit_link(self):
+        response = self.client.get(
+            "/repository-standards/technical-standard/teams/2"
+        )
+
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("GitHub Teams", body)
+        self.assertIn("platform-team", body)
+        self.assertIn("engineering-team", body)
+        self.assertIn(
+            "https://github.com/orgs/ministryofjustice/teams/platform-team", body
+        )
+        self.assertIn('href="/repository-standards/teams/2/edit">Edit</a>', body)
+        self.assertIn("repo-one", body)
 
     def test_business_unit_and_team_repository_lists_filter_visibility(self):
         self.service.get_repositories_for_owner = lambda owner: self.repositories
