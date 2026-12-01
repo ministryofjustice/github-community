@@ -48,18 +48,20 @@
         </p>
       </div>
     </div>
-    <section class="govuk-summary-list govuk-!-margin-bottom-6">
+    <section class="govuk-!-margin-bottom-6">
       <h2 class="govuk-heading-l">GitHub Teams</h2>
-      <div class="govuk-summary-list__row">
-        <dt class="govuk-summary-list__key">Teams used to determine repository ownership</dt>
-        <dd class="govuk-summary-list__value">
-          {% for github_team in owner.config.teams %}
-            <a class="govuk-link" href="https://github.com/orgs/{{ owner.config.organisation }}/teams/{{ github_team }}" rel="noopener noreferrer" target="_blank">{{ github_team }}</a>{% if not loop.last %}, {% endif %}
-          {% else %}
-            None configured
-          {% endfor %}
-        </dd>
-      </div>
+      <dl class="govuk-summary-list">
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">Teams used to determine repository ownership</dt>
+          <dd class="govuk-summary-list__value">
+            {% for github_team in owner.config.teams %}
+              <a class="govuk-link" href="https://github.com/orgs/{{ owner.config.organisation }}/teams/{{ github_team }}" rel="noopener noreferrer" target="_blank">{{ github_team }}</a>{% if not loop.last %}, {% endif %}
+            {% else %}
+              None configured
+            {% endfor %}
+          </dd>
+        </div>
+      </dl>
     </section>
   {% else %}
     <h1 class="govuk-heading-xl">{{ title }}</h1>
