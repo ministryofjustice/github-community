@@ -406,6 +406,19 @@ class TestTechnicalStandardReportRoutes(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(owner_name, response.get_data(as_text=True))
 
+    def test_only_team_summary_links_to_add_team_even_when_empty(self):
+        link = 'href="/repository-standards/teams/add-team">Add a New Team</a>'
+        path = "/repository-standards/technical-standard/teams"
+        self.assertIn(link, self.client.get(path).get_data(as_text=True))
+        self.owner_repository.find_all_teams = lambda: []
+        body = self.client.get(path).get_data(as_text=True)
+        self.assertIn("No teams found.", body)
+        self.assertIn(link, body)
+        body = self.client.get(
+            "/repository-standards/technical-standard/business-units"
+        ).get_data(as_text=True)
+        self.assertNotIn(link, body)
+
     def test_owner_and_unowned_repository_routes_render(self):
         for path in (
             "/repository-standards/technical-standard/business-units/1",
