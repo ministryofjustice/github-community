@@ -407,7 +407,7 @@ class TestTechnicalStandardReportRoutes(unittest.TestCase):
                 self.assertIn(owner_name, response.get_data(as_text=True))
 
     def test_only_team_summary_links_to_add_team_even_when_empty(self):
-        link = 'href="/repository-standards/teams/add-team">Add a New Team</a>'
+        link = 'href="/repository-standards/teams/add-team?source=technical-standard">Add a New Team</a>'
         path = "/repository-standards/technical-standard/teams"
         self.assertIn(link, self.client.get(path).get_data(as_text=True))
         self.owner_repository.find_all_teams = lambda: []
@@ -451,7 +451,7 @@ class TestTechnicalStandardReportRoutes(unittest.TestCase):
         self.assertIn(
             "https://github.com/orgs/ministryofjustice/teams/platform-team", body
         )
-        self.assertIn('href="/repository-standards/teams/2/edit">Edit</a>', body)
+        self.assertIn('href="/repository-standards/teams/2/edit?source=technical-standard">Edit</a>', body)
         self.assertIn("repo-one", body)
 
     def test_business_unit_and_team_repository_lists_filter_visibility(self):
