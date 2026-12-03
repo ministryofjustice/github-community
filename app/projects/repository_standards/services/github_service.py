@@ -361,9 +361,13 @@ class GithubService:
                             batches.add(result)
                         completed += 1
                         logger.info("Repository collection progress: %s/%s complete", completed, len(repositories))
-                except Exception:
+                except Exception as error:
                     for future in futures:
                         future.cancel()
+                    # Save now: leaving the executor waits for in-flight workers,
+                    # which may be paused on a rate-limit reset.
+                    if isinstance(error, RepositoryCollectionError):
+                        batches.flush()
                     raise
                 return [results[index] for index in sorted(results)]
         finally:
