@@ -168,7 +168,6 @@ class TestMain(unittest.TestCase):
         github_service = mock_github_service.return_value
         github_service.get_repositories.return_value = [MagicMock()]
         github_service.failed_repositories = ["flaky"]
-        github_service.deleted_repositories = []
         service = mock_asset_service.return_value
         with self.app.app_context():
             main()
@@ -180,7 +179,7 @@ class TestMain(unittest.TestCase):
         )
 
         service.reset_mock()
-        github_service.deleted_repositories = ["gone"]
+        github_service.failed_repositories = ["flaky", "gone"]
         with (
             patch(
                 "app.projects.repository_standards.jobs.map_github_repositories_to_owners.app_config.github.repository_limit", 3

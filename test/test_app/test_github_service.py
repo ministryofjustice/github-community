@@ -81,7 +81,7 @@ class TestGithubService(unittest.TestCase):
         service = GithubService.__new__(GithubService)
         service.organisation_name = "ministryofjustice"
         service._request_coordinator = Mock()
-        service.failed_repositories, service.deleted_repositories = [], []
+        service.failed_repositories = []
         service._max_failures = 0
         worker = Mock()
         worker._collect_repository.side_effect = RuntimeError("Collection failed")
@@ -101,34 +101,40 @@ class TestGithubService(unittest.TestCase):
         ]
         return service
 
-    def test_repository_deleted_mid_run_is_skipped_without_counting_as_failure(self):
-        service = self._service_with_repositories(["kept", "gone", "also-kept"])
+    def test_ambiguous_404s_are_counted_as_repository_failures(self):
+        service = self._service_with_repositories(
+            ["inaccessible", "missing-during-lookup", "kept"]
+        )
         worker = Mock()
 
         def get_repo(full_name, lazy):
-            if not lazy:
+            if full_name.endswith("/missing-during-lookup"):
                 raise UnknownObjectException(404)
             return SimpleNamespace(name=full_name.split("/")[1])
 
         worker.github_client_core_api.get_repo.side_effect = get_repo
 
         def collect(repo, *args):
-            if repo.name == "gone":
+            if repo.name == "inaccessible":
                 raise UnknownObjectException(404)
             return repo.name
 
         worker._collect_repository.side_effect = collect
         with patch.object(service, "_new_worker_service", return_value=worker):
-            result = service.get_repositories(workers=2, max_failure_ratio=0)
+            result = service.get_repositories(workers=2, max_failure_ratio=0.67)
 
-        self.assertEqual(result, ["kept", "also-kept"])
-        self.assertEqual(service.deleted_repositories, ["gone"])
-        self.assertEqual(service.failed_repositories, [])
+        self.assertEqual(result, ["kept"])
+        self.assertCountEqual(
+            service.failed_repositories,
+            ["inaccessible", "missing-during-lookup"],
+        )
+        self.assertEqual(
+            worker.github_client_core_api.get_repo.call_count,
+            3,
+        )
 
     def test_failures_are_skipped_up_to_threshold_then_abort(self):
         service = self._service_with_repositories(["ok", "broken", "missing-teams"])
-        # A 404 for a repository that still exists is a failure, not a deletion.
-        service.github_client_core_api.get_repo.return_value = Mock()
         errors = {
             "broken": RuntimeError("boom"),
             "missing-teams": UnknownObjectException(404),

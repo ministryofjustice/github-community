@@ -150,11 +150,7 @@ def main():
             limit=remaining_limit,
         )
         failed_repositories = list(github_service.failed_repositories)
-        attempted_count = (
-            len(repositories)
-            + len(failed_repositories)
-            + len(github_service.deleted_repositories)
-        )
+        attempted_count = len(repositories) + len(failed_repositories)
         collection_elapsed = perf_counter() - collection_started
         collection_seconds += collection_elapsed
         repository_count += attempted_count

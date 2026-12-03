@@ -5,7 +5,6 @@ from time import perf_counter
 from typing import List
 
 from github import Auth, Github
-from github.GithubException import UnknownObjectException
 from github.Repository import Repository
 from github.Team import Team
 
@@ -25,7 +24,6 @@ from app.projects.repository_standards.models.repository_info import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_FAILURE_RATIO = 0.02
-_DELETED = object()
 
 
 class RepositoryCollectionError(RuntimeError):
@@ -45,7 +43,6 @@ class GithubService:
         self._request_coordinator = request_coordinator or GitHubRequestCoordinator()
         self.organisation_name = organisation_name
         self.failed_repositories: list[str] = []
-        self.deleted_repositories: list[str] = []
         self._max_failures = 0
         app_auth = Auth.AppAuth(app_client_id, app_private_key)
         app_installation_auth = app_auth.get_installation_auth(app_installation_id)
@@ -209,7 +206,6 @@ class GithubService:
             workers, len(repositories_to_check), perf_counter() - started,
         )
         self.failed_repositories = []
-        self.deleted_repositories = []
         self._max_failures = int(len(repositories_to_check) * max_failure_ratio)
         if workers > 1:
             response = self._collect_concurrently(
@@ -236,43 +232,19 @@ class GithubService:
         self, worker, repo, repository_name, teams_to_ignore, parents, maintainers
     ):
         """Collect one repository without raising, so a single bad repository
-        cannot abort the whole run. Returns the RepositoryInfo, _DELETED, or the
-        exception that caused the failure."""
+        cannot abort the whole run. Returns the RepositoryInfo or the exception
+        that caused the failure."""
         try:
             return worker._collect_repository(repo, teams_to_ignore, parents, maintainers)
         except Exception as error:
-            if isinstance(error, UnknownObjectException) and self._repository_was_deleted(
-                worker, repository_name
-            ):
-                return _DELETED
             logger.warning(
                 "Failed to collect repository %s", repository_name, exc_info=True
             )
             return error
 
-    def _repository_was_deleted(self, worker, repository_name) -> bool:
-        try:
-            worker.github_client_core_api.get_repo(
-                f"{self.organisation_name}/{repository_name}", lazy=False
-            )
-        except UnknownObjectException:
-            return True
-        except Exception:
-            logger.warning(
-                "Could not confirm whether repository %s still exists",
-                repository_name, exc_info=True,
-            )
-        return False
-
     def _record_outcome(self, repository_name, result) -> bool:
         """Returns True if the result is a collected repository; otherwise records
         the skip and raises once the failure threshold is exceeded."""
-        if result is _DELETED:
-            logger.warning(
-                "Repository %s no longer exists; skipping", repository_name
-            )
-            self.deleted_repositories.append(repository_name)
-            return False
         if isinstance(result, Exception):
             self.failed_repositories.append(repository_name)
             if len(self.failed_repositories) > self._max_failures:
@@ -293,11 +265,6 @@ class GithubService:
             coordinator.request_count if coordinator else 0,
             coordinator.request_seconds if coordinator else 0,
         )
-        if self.deleted_repositories:
-            logger.warning(
-                "Skipped repositories deleted during collection: %s",
-                self.deleted_repositories,
-            )
         if self.failed_repositories:
             logger.warning(
                 "Skipped repositories that failed collection (%s/%s allowed): %s",
@@ -320,17 +287,23 @@ class GithubService:
                     worker_services.append(worker_state.service)
             worker = worker_state.service
             self._request_coordinator.wait()
-            repo = worker.github_client_core_api.get_repo(
-                f"{self.organisation_name}/{repository_name}", lazy=True
-            )
             logger.info(
                 "Processing Repository: [ %s ] %s/%s",
                 repository_name, index, len(repositories),
             )
-            return self._try_collect_repository(
-                worker, repo, repository_name, teams_to_ignore,
-                worker_state.parents, worker_state.maintainers,
-            )
+            try:
+                repo = worker.github_client_core_api.get_repo(
+                    f"{self.organisation_name}/{repository_name}", lazy=True
+                )
+                return self._try_collect_repository(
+                    worker, repo, repository_name, teams_to_ignore,
+                    worker_state.parents, worker_state.maintainers,
+                )
+            except Exception as error:
+                logger.warning(
+                    "Failed to collect repository %s", repository_name, exc_info=True
+                )
+                return error
 
         try:
             with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="github-collector") as executor:
